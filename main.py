@@ -4,7 +4,7 @@ import os
 from datetime import datetime, timezone
 import requests
 from dotenv import load_dotenv
-from google.cloud import bigquery
+from google.cloud import bigquery, secretmanager
 
 # Loads variables from .env if the file exists (ignored in Cloud Run)
 load_dotenv()
@@ -18,6 +18,9 @@ STRAVA_REFRESH_TOKEN = os.environ["STRAVA_REFRESH_TOKEN"]
 GCP_PROJECT_ID = os.environ["GCP_PROJECT_ID"]
 BQ_DATASET = os.environ.get("BQ_DATASET", "raw_strava")
 BQ_TABLE = os.environ.get("BQ_TABLE", "activities")
+# Secret Manager secret ID holding the refresh token (e.g. "strava-refresh-token").
+# When set, rotated refresh tokens are written back automatically. Leave unset locally.
+STRAVA_REFRESH_TOKEN_SECRET = os.environ.get("STRAVA_REFRESH_TOKEN_SECRET")
 
 
 def get_strava_access_token() -> str:
@@ -36,12 +39,41 @@ def get_strava_access_token() -> str:
     response.raise_for_status()
     payload = response.json()
 
-    # Strava occasionally rotates refresh tokens; log a reminder if it changes
+    # Strava may rotate the refresh token. Once it does, the old one stops working,
+    # so the new one must be persisted before the next scheduled run.
     new_refresh_token = payload.get("refresh_token")
     if new_refresh_token and new_refresh_token != STRAVA_REFRESH_TOKEN:
-        logging.warning("Strava issued a new refresh token. Update your secret store!")
+        save_rotated_refresh_token(new_refresh_token)
 
     return payload["access_token"]
+
+
+def save_rotated_refresh_token(new_refresh_token: str) -> None:
+    """Writes a rotated refresh token to Secret Manager as a new secret version."""
+    if not STRAVA_REFRESH_TOKEN_SECRET:
+        logging.warning(
+            "Strava issued a new refresh token, but STRAVA_REFRESH_TOKEN_SECRET is not set. "
+            "Update the token in your .env / secret store manually."
+        )
+        return
+
+    logging.info("Strava rotated the refresh token. Saving new version to Secret Manager...")
+    client = secretmanager.SecretManagerServiceClient()
+    parent = client.secret_path(GCP_PROJECT_ID, STRAVA_REFRESH_TOKEN_SECRET)
+    try:
+        version = client.add_secret_version(
+            request={
+                "parent": parent,
+                "payload": {"data": new_refresh_token.encode("utf-8")},
+            }
+        )
+    except Exception:
+        # Fail loudly: if this isn't saved, tomorrow's run will be locked out.
+        logging.exception("Failed to save rotated refresh token to Secret Manager.")
+        raise
+
+    # Log the version name only, never the token itself
+    logging.info(f"Saved rotated refresh token as {version.name}.")
 
 
 def fetch_activities(access_token: str, per_page: int = 100, max_pages: int = 5) -> list[dict]:
