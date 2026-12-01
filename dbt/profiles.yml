@@ -1,0 +1,14 @@
+# How dbt connects to BigQuery. No secrets in here: "oauth" uses the login
+# from `gcloud auth application-default login` on your Mac.
+strava_analytics:
+  target: dev
+  outputs:
+    dev:
+      type: bigquery
+      method: oauth
+      project: strava-pipeline-alex-2026
+      dataset: dbt_alex        # your personal dev dataset; models land in dbt_alex_staging / dbt_alex_marts
+      location: US             # MUST match the location of raw_strava (see setup step 3)
+      threads: 4
+      job_execution_timeout_seconds: 300
+      priority: interactive

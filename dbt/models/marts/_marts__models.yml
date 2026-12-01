@@ -1,0 +1,15 @@
+version: 2
+
+models:
+  - name: weekly_training_summary
+    description: Weekly training volume per sport. One row per week_start and sport_type.
+    columns:
+      - name: week_start
+        description: Monday of the ISO week, in SAST.
+        tests:
+          - not_null
+      - name: sport_type
+        tests:
+          - not_null
+      - name: activity_count
+        description: Number of activities that week.

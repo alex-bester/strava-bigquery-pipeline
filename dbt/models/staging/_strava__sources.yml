@@ -1,0 +1,24 @@
+version: 2
+
+sources:
+  - name: strava
+    description: Raw Strava data landed by the Cloud Run ingestion job (main.py).
+    database: strava-pipeline-alex-2026
+    schema: raw_strava
+    tables:
+      - name: activities
+        description: Bronze table. One row per Strava activity, full API response stored as a JSON string.
+        config:
+          # `dbt source freshness` alerts if the daily load stops arriving
+          loaded_at_field: ingested_at
+          freshness:
+            warn_after: {count: 26, period: hour}
+            error_after: {count: 50, period: hour}
+        columns:
+          - name: activity_id
+            description: Strava's unique activity ID.
+            tests:
+              - unique
+              - not_null
+          - name: raw_payload
+            description: Full JSON response for the activity from the Strava API.

@@ -1,0 +1,23 @@
+version: 2
+
+models:
+  - name: stg_strava__activities
+    description: Cleaned Strava activities, one row per activity. Replaces the hand-built activities_clean view.
+    columns:
+      - name: activity_id
+        description: Primary key.
+        tests:
+          - unique
+          - not_null
+      - name: sport_type
+        description: Strava sport type, e.g. Run, Ride, Swim.
+        tests:
+          - not_null
+      - name: distance_km
+        description: Distance in kilometres.
+      - name: moving_minutes
+        description: Time spent moving, in minutes.
+      - name: start_time_sast
+        description: Activity start time in South African time.
+        tests:
+          - not_null

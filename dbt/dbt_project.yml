@@ -1,0 +1,23 @@
+name: strava_analytics
+version: "1.0.0"
+config-version: 2
+
+# Must match the profile name in profiles.yml
+profile: strava_analytics
+
+model-paths: ["models"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+target-path: "target"
+clean-targets: ["target", "dbt_packages"]
+
+models:
+  strava_analytics:
+    staging:
+      # Staging = light cleanup of one source. Views are cheap and always fresh.
+      +materialized: view
+      +schema: staging
+    marts:
+      # Marts = business-ready tables that dashboards read. Tables are fast to query.
+      +materialized: table
+      +schema: marts
